@@ -10,7 +10,7 @@ A detector's percentage is not a measure of writing quality or the effort invest
 [Preprint (original StyleShield version)](https://arxiv.org/abs/2605.00924) · [Implementation](docs/implementation.md) · [Reproduction guide](docs/reproduction.md) · [Prompts and evaluation](docs/evaluation.md)
 
 <p align="center">
-  <img src="assets/fig1_architecture.png" width="90%" alt="DIAL architecture: DiT backbone, frozen Qwen conditioning, and SDEdit-style inference">
+  <img src="assets/fig1_architecture.png" width="60%" alt="DIAL architecture: DiT backbone, frozen Qwen conditioning, and SDEdit-style inference">
 </p>
 
 ## Results reported in the manuscript
@@ -23,7 +23,7 @@ On 1,000 held-out Chinese examples spanning social media, news, and academic abs
 | 6.5 | 79.7% | 0.935 | 21.1 |
 | 7.0 | 94.6% | 0.928 | 21.2 |
 
-At γ = 7.0, the reported evasion rates on three detectors held out from training are **100.0% (Det-v2), 99.0% (ANX-BERT), and 99.1% (GPT2-Det)**. Evasion here means a detector score strictly below 0.5. These are manuscript results; the repository also contains historical evaluation runs, which should not be treated as an interchangeable source for the final tables. See [result provenance](docs/evaluation.md#result-provenance).
+At γ = 7.0, the reported evasion rates on three detectors held out from training are **100.0% (Det-v2), 99.0% (ANX-BERT), and 99.1% (GPT2-Det)**. Evasion here means a detector score strictly below 0.5. The table above reports manuscript results; archived runs are documented under [result provenance](docs/evaluation.md#result-provenance).
 
 Four native Chinese raters evaluated outputs for 100 sampled inputs at γ = 6.5 and 7.0. The stronger setting increased perceived humanness while reducing content preservation and overall quality. Qwen embedding similarity is an automatic proxy; it does not establish factual preservation by itself.
 
@@ -41,16 +41,16 @@ Left: detector confidence and semantic similarity across γ. Right: the evasion�
 - **Control:** SDEdit-style corruption of the source embeddings at an initial noise level γ, followed by conditional denoising.
 - **Scale:** approximately 113M trainable parameters (85M backbone + 28M adapters) and a frozen 7B Qwen encoder, as reported in the manuscript.
 
-The DiT design follows Peebles and Xie, and the implementation builds on ideas and utilities from LangFlow. The Chinese pretraining checkpoint is the authors' own checkpoint. Historical identifiers such as `StyleShieldModel` and `langflow_ckpt` are retained for checkpoint and script compatibility; they do not identify the provenance of a supplied weight file.
+The DiT design follows Peebles and Xie, and the implementation builds on ideas and utilities from LangFlow. The Chinese pretraining checkpoint is the authors' own checkpoint. The identifiers `StyleShieldModel` and `langflow_ckpt` are retained for checkpoint and script compatibility.
 
 The [implementation note](docs/implementation.md) traces the checked-in training path, the logits-to-embedding conversion, the Euler update, tokenization, and the meaning of `num_steps` directly to the source.
 
 ## Getting started
 
-The repository contains source code, configurations, figures, and historical evaluation outputs. Trained DIAL weights, the full paired corpus, and detector weight directories are **not bundled**. No downloadable DIAL checkpoint is linked in this release. Prepare these assets before running inference; see the [asset checklist](docs/reproduction.md#required-assets).
+The repository contains source code, configurations, figures, and historical evaluation outputs. Inference requires a DIAL checkpoint, Qwen, and detector weights; training also requires the paired corpus. Availability and paths are listed in the [asset checklist](docs/reproduction.md#required-assets). DIAL checkpoints and the corpus are not included in this release.
 
 ```bash
-git clone https://github.com/Ethan-Zheng136/DIAL.git
+git clone --branch main https://github.com/Ethan-Zheng136/DIAL.git
 cd DIAL
 python -m venv .venv
 source .venv/bin/activate
@@ -70,7 +70,7 @@ python scripts/transfer.py \
   --output transfer_result.json
 ```
 
-The current CLI loads a detector as well as the generator. Model paths are described in the [reproduction guide](docs/reproduction.md); the command above is not a checkpoint download command.
+The current CLI loads a detector as well as the generator. Model paths are described in the [reproduction guide](docs/reproduction.md).
 
 ## RateAudit
 

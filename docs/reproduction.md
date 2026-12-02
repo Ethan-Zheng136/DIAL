@@ -39,7 +39,7 @@ Model downloads, external dataset access, and any dictionary assets used by `syn
 | Training pairs | `data/train_pairs.jsonl` | Not bundled |
 | Evaluation split | `data/test_set_1000.jsonl` | Not bundled |
 
-A model directory must contain the appropriate weights, configuration, and tokenizer files. Directory names alone do not establish a model's origin or version. The release does not yet provide detector training-corpus provenance or human-text false-positive calibration.
+A model directory must contain the appropriate weights, configuration, and tokenizer files. Detector training-corpus provenance and human-text false-positive calibration are not included in this release.
 
 For the default single-text CLI, place the detector at `models/AIGC_detector_zhv3` and make `Qwen/Qwen2.5-7B-Instruct` resolvable through Transformers. To use local paths, configure `qwen_model_path` and `detector_path` in [`src/config.py`](../src/config.py) before invoking this CLI. The evaluation script instead defines model paths in its module constants.
 
@@ -70,7 +70,7 @@ The launch above illustrates the entry point; it does not reproduce the paper's 
 per-rank batch_size × WORLD_SIZE × grad_accum_steps
 ```
 
-The checked-in YAML specifies `batch_size: 8`; do not infer a global batch of 1,024 from its comment or the README. The manuscript reports 16 GPUs and a global batch of 1,024, so the exact run configuration must be recovered alongside the final checkpoint. The training budget and the selected checkpoint step are distinct quantities: a 100K-step run may select a 30K-step checkpoint.
+The checked-in YAML specifies a per-rank `batch_size: 8` and `grad_accum_steps: 1`. The manuscript reports 16 GPUs and a global batch of 1,024, so the exact run configuration must be recovered alongside the final checkpoint. The training budget and the selected checkpoint step are distinct quantities: a 100K-step run may select a 30K-step checkpoint.
 
 ## Inference
 
@@ -101,7 +101,7 @@ python scripts/eval_acl.py --baseline backtrans --test_set data/test_set_1000.js
 python scripts/eval_acl.py --baseline synonym --test_set data/test_set_1000.jsonl
 ```
 
-The evaluation also requires the Qwen semantic scorer and Chinese GPT-2 PPL model. These commands are documented from the argument parser; they have not been run here with the paper's weights and data.
+The evaluation also requires the Qwen semantic scorer and Chinese GPT-2 PPL model. Running these commands requires the weights and data listed above.
 
 ## Checks
 

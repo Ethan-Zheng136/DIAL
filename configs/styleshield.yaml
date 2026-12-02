@@ -1,9 +1,6 @@
-# StyleShield: LangFlow denoising + Qwen cross-attention conditioning
-# Same training as LangFlow (CE loss on noisy→clean), with Qwen condition.
-# At inference, SDEdit-style transfer (add noise → denoise with condition).
-# ================================================================
+# DIAL: conditional denoising with frozen Qwen source representations.
 
-# Pretrained LangFlow checkpoint
+# Chinese DiT pretraining checkpoint
 langflow_ckpt: "checkpoints/langflow_chinese_pretrain.pt"
 
 # Data
@@ -17,7 +14,7 @@ qwen_split_layer: 14
 # AIGC detector
 detector_path: "models/AIGC_detector_zhv3"
 
-# Training (16*8=128 GPUs)
+# Training (batch_size is per GPU)
 lr: 0.0001
 lr_cond: 0.0005
 weight_decay: 0.01
@@ -27,7 +24,7 @@ batch_size: 8
 grad_accum_steps: 1
 max_grad_norm: 1.0
 
-# bias_warmup_steps: match original LangFlow (0 = always use bias)
+# 0 = always use the bias skip connection
 bias_warmup_steps: 0
 
 # Detector eval

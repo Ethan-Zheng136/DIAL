@@ -1,6 +1,6 @@
 # Implementation guide
 
-This note describes the code checked into this repository. It is not evidence that every historical experiment used the same revision. Runtime class names retain `StyleShield` for compatibility with existing checkpoints.
+This guide describes the current training and inference code. Class names retain `StyleShield` for checkpoint compatibility; historical run records are described in [result provenance](evaluation.md#result-provenance).
 
 ## Training path
 
@@ -17,9 +17,9 @@ The executable training loop is [`train`](../scripts/train.py), with the model d
 4. Predict the human target tokens, conditioned on γ and the Qwen source states. The cross-entropy ignores token ID 0, the BERT padding ID.
 5. After the configured warmup, add the detector-feedback term when `det_weight > 0`.
 
-The model class also exposes `flow_interpolate(x_ai, x_hu, t)`. The current `scripts/train.py` does **not** call this helper, sample an AI–human interpolation time, or use `fm_weight`/`ce_weight` to combine a velocity loss with CE. Those fields and the helper remain in the code; they should not be used to infer the active training algorithm. The Gumbel proposal parameters are frozen by the training entry point.
+The model class also exposes `flow_interpolate(x_ai, x_hu, t)`. The current `scripts/train.py` does **not** call this helper, sample an AI–human interpolation time, or use `fm_weight`/`ce_weight` to combine a velocity loss with CE. The Gumbel proposal parameters are frozen by the training entry point.
 
-The detector term in this loop uses argmax-decoded predictions, gathers their token log-probabilities, averages non-padding predicted-token log-probabilities per sample, and weights them by the centered detector score. The baseline is the **current batch mean**. This describes the implemented surrogate; it should not be described as sampling from the model with a moving-average baseline.
+The detector term in this loop uses argmax-decoded predictions, gathers their token log-probabilities, averages non-padding predicted-token log-probabilities per sample, and weights them by the centered detector score. The baseline is the current batch mean.
 
 ## Tokenization and conditioning
 
@@ -53,11 +53,11 @@ The γ schedule is `torch.linspace(gamma_start, proposal.gamma_min, num_steps)`,
 
 $$\gamma_{\min}=\mu-\beta\log(-\log(\text{cutoff})).$$
 
-`num_steps=64` creates **64 schedule points**: 63 state updates followed by a final denoiser evaluation and argmax decoding. Thus there are 64 denoiser calls, not 64 transitions. No sampler behavior has been changed to adjust that counting convention.
+`num_steps=64` creates **64 schedule points**: 63 state updates followed by a final denoiser evaluation and argmax decoding. This gives 64 denoiser calls in total.
 
 ## Checkpoint compatibility
 
-`from_langflow_ckpt` loads matching state-dictionary keys with matching shapes, including adapter keys when present, and prints the numbers loaded/skipped. The historical method name is a compatibility identifier. It does not establish that a checkpoint was downloaded from another project. The authors identify the paper's Chinese pretraining weights as their own pretraining checkpoint.
+`from_langflow_ckpt` loads matching state-dictionary keys with matching shapes, including adapter keys when present, and prints the numbers loaded/skipped. The method name is retained for compatibility. The paper uses the authors' Chinese pretraining checkpoint.
 
 The loader deliberately excludes several fields from checkpoint-config restoration, including `qwen_model_path`, `qwen_split_layer`, `detector_path`, and training paths. The single-text CLI creates a default `StyleShieldConfig`; evaluation entry points restore configuration differently. Inspect the selected entry point before using an ablation checkpoint, particularly one with a different split layer.
 
@@ -71,4 +71,4 @@ The loader deliberately excludes several fields from checkpoint-config restorati
 - The loop stops when the current aggregate is at most `target + tolerance`. A separate heuristic rejects certain replacements that overshoot below the target. This is not a universal guarantee of an absolute-error tolerance.
 - Each rewritten chunk is conditioned on its own source text. The script does not add cross-chunk conditioning or measure document-level discourse coherence.
 
-Use these implementation details when reporting the behavior of this code revision; matching a paper experiment requires the corresponding checkpoint, data split, configuration, and run records.
+Reproducing a paper experiment requires its checkpoint, data split, configuration, and run records.

@@ -28,9 +28,7 @@ from src.model import (
 )
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Fixtures
-# ═══════════════════════════════════════════════════════════════════
 
 @pytest.fixture
 def cfg():
@@ -65,9 +63,7 @@ def device():
     return torch.device("cpu")
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Building Blocks Tests
-# ═══════════════════════════════════════════════════════════════════
 
 class TestEmbeddingLayer:
     def test_forward_ids(self, cfg, vocab_size):
@@ -161,9 +157,7 @@ class TestCrossAttentionAdapter:
             assert out.shape == x.shape
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  StyleShieldModel Tests
-# ═══════════════════════════════════════════════════════════════════
 
 class TestStyleShieldModel:
     def test_init(self, model, cfg, vocab_size):
@@ -257,9 +251,7 @@ class TestStyleShieldModel:
                 f"cross_attn_adapters[{i}].q_proj should have gradient"
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Loss Computation Tests
-# ═══════════════════════════════════════════════════════════════════
 
 class TestLossComputation:
     def test_fm_loss(self, model, cfg, vocab_size):
@@ -325,9 +317,7 @@ class TestLossComputation:
         assert grad_count > 0, "Should have nonzero gradients"
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Transfer (inference) Test
-# ═══════════════════════════════════════════════════════════════════
 
 class TestForwardDiffusion:
     def test_adds_noise(self, model, cfg):
@@ -390,9 +380,7 @@ class TestTransfer:
         assert out_low.shape == out_high.shape
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  PairDataset Test (with synthetic data)
-# ═══════════════════════════════════════════════════════════════════
 
 class TestPairDataset:
     @pytest.fixture
@@ -433,9 +421,7 @@ class TestPairDataset:
         assert sample["ai_ids_qwen"].shape == (32,)
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Config Test
-# ═══════════════════════════════════════════════════════════════════
 
 class TestConfig:
     def test_defaults(self):

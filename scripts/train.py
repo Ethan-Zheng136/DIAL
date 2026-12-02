@@ -1,8 +1,6 @@
-"""Training script for StyleShield: LangFlow denoising + Qwen cross-attention.
+"""Train DIAL with conditional denoising and detector feedback.
 
-Same training objective as original LangFlow (CE loss on noisy→clean),
-but with Qwen encoder providing cross-attention conditioning.
-At inference, SDEdit-style transfer is used (add noise → denoise with condition).
+Frozen Qwen source states condition predictions of human target tokens.
 
 Usage (single-node multi-GPU):
     torchrun --nproc_per_node=8 scripts/train.py --config configs/styleshield.yaml
@@ -44,10 +42,6 @@ logging.basicConfig(
 )
 log = logging.getLogger("StyleShield")
 
-
-# ═══════════════════════════════════════════════════════════════════
-#  Helpers
-# ═══════════════════════════════════════════════════════════════════
 
 def is_dist():
     return dist.is_initialized()
@@ -96,9 +90,7 @@ def get_scheduler(optimizer, cfg: StyleShieldConfig):
     )
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Detector
-# ═══════════════════════════════════════════════════════════════════
 
 class AIGCDetector:
     """Wraps the AIGC detector for computing detector loss."""
@@ -136,12 +128,8 @@ class AIGCDetector:
         return (1.0 - p_ai).mean().item()
 
 
-# ═══════════════════════════════════════════════════════════════════
-#  Training Loop
-# ═══════════════════════════════════════════════════════════════════
-
 def train(cfg: StyleShieldConfig):
-    # ── DDP setup ──
+    # DDP setup
     local_rank = int(os.environ.get("LOCAL_RANK", 0))
     if "WORLD_SIZE" in os.environ and int(os.environ["WORLD_SIZE"]) > 1:
         dist.init_process_group("nccl")
@@ -153,7 +141,7 @@ def train(cfg: StyleShieldConfig):
         log.info("  StyleShield: Conditional Flow Matching Training")
         log.info("=" * 60)
 
-    # ── Load pretrained LangFlow → StyleShieldModel ──
+    # Load the pretrained Chinese DiT checkpoint
     if is_main():
         log.info(f"Loading LangFlow from {cfg.langflow_ckpt}")
     model, vocab_size, cfg = StyleShieldModel.from_langflow_ckpt(
@@ -169,7 +157,7 @@ def train(cfg: StyleShieldConfig):
         train_p = sum(p.numel() for p in model.parameters() if p.requires_grad)
         log.info(f"Model params: {total_p:,} total, {train_p:,} trainable")
 
-    # ── Load frozen Qwen encoder ──
+    # Load frozen Qwen encoder
     if is_main():
         log.info(f"Loading Qwen encoder from {cfg.qwen_model_path}")
     qwen_raw = AutoModelForCausalLM.from_pretrained(
@@ -183,7 +171,7 @@ def train(cfg: StyleShieldConfig):
         log.info(f"Qwen encoder: split_layer={cfg.qwen_split_layer}, "
                  f"hidden_size={qwen_encoder.hidden_size}")
 
-    # ── Detector (all ranks need it for REINFORCE loss in DDP) ──
+    # All ranks need detector scores for the feedback loss in DDP.
     detector = None
     if cfg.det_weight > 0:
         if is_main():
@@ -192,7 +180,7 @@ def train(cfg: StyleShieldConfig):
         if is_main():
             log.info(f"Detector ai_idx={detector.ai_idx}")
 
-    # ── Dataset ──
+    # Dataset
     bert_tok_path = "bert-base-chinese"
     qwen_tok_path = cfg.qwen_tokenizer_name or cfg.qwen_model_path
     if is_main():
@@ -219,7 +207,7 @@ def train(cfg: StyleShieldConfig):
         drop_last=True,
     )
 
-    # ── Optimizer (two param groups: backbone vs new) ──
+    # Optimizer (two param groups: backbone vs new)
     backbone_params = []
     new_params = []
     new_param_names = {"cross_attn_adapters", "cond_proj"}
@@ -241,16 +229,16 @@ def train(cfg: StyleShieldConfig):
 
     scheduler = get_scheduler(optimizer, cfg)
 
-    # ── DDP wrap ──
+    # DDP wrap
     if is_dist():
         model = DDP(model, device_ids=[local_rank], find_unused_parameters=False)
 
     raw_model = model.module if is_dist() else model
 
-    # ── Scaler for mixed precision ──
+    # Scaler for mixed precision
     scaler = torch.amp.GradScaler("cuda")
 
-    # ── Training state ──
+    # Training state
     global_step = 0
     best_det_reward = 0.0
     os.makedirs(cfg.save_dir, exist_ok=True)
@@ -280,21 +268,20 @@ def train(cfg: StyleShieldConfig):
 
             B = ai_ids_bert.shape[0]
 
-            # ── Step 1: Qwen encode (frozen, no grad) ──
+            # Qwen encode (frozen, no grad)
             with torch.no_grad(), torch.autocast(device_type="cuda", dtype=torch.bfloat16):
                 h_ai = qwen_encoder.encode(ai_ids_qwen, ai_mask_qwen)  # (B, L, 3584)
 
-            # ── Step 2: Embed Human tokens (target) ──
+            # Embed Human tokens (target)
             with torch.no_grad():
                 x_hu = raw_model.embed_tokens(hu_ids_bert)
 
-            # ── Step 3: Sample gamma and add noise to human embedding ──
-            # Same as original LangFlow training: forward_diffusion on target
+            # Sample gamma and add noise to human embedding
             gamma = raw_model.proposal.sample((B,), device=device).detach()
             with torch.no_grad():
                 z_gamma = raw_model.forward_diffusion(x_hu, gamma)
 
-            # ── Step 5: Self-conditioning (probabilistic) ──
+            # Self-condition when the step/epoch index is divisible by four.
             # Same logic as original LangFlow: deterministic based on step
             x_self_cond = None
             do_self_cond = (
@@ -311,8 +298,7 @@ def train(cfg: StyleShieldConfig):
                     sc_probs = F.softmax(sc_logits.float(), dim=-1)
                     x_self_cond = raw_model.embed_tokens(sc_probs).detach()
 
-            # ── Step 6: Forward pass + loss ──
-            # Same as original LangFlow: CE loss on hu_ids given noisy input
+            # Forward pass + loss
             use_bias = global_step >= cfg.bias_warmup_steps
             with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
                 logits = model(
@@ -330,7 +316,7 @@ def train(cfg: StyleShieldConfig):
 
                 loss = loss_ce
 
-            # ── Detector reward loss (Eq. 5: L = L_CE + λ_det · P_AI) ──
+            # Detector feedback weighted by centered batch scores
             # REINFORCE estimator: argmax decoding is non-differentiable,
             # so we weight the log-probabilities of predicted tokens by
             # the detector's P(AI) score as a policy-gradient signal.
@@ -363,7 +349,7 @@ def train(cfg: StyleShieldConfig):
             scaled_loss = loss / cfg.grad_accum_steps
             scaler.scale(scaled_loss).backward()
 
-            # ── Gradient accumulation ──
+            # Gradient accumulation
             if (global_step + 1) % cfg.grad_accum_steps == 0 or True:
                 scaler.unscale_(optimizer)
                 grad_norm = nn.utils.clip_grad_norm_(
@@ -376,7 +362,7 @@ def train(cfg: StyleShieldConfig):
 
             global_step += 1
 
-            # ── Logging ──
+            # Logging
             if is_main() and global_step % cfg.log_every_steps == 0:
                 lr_cur = optimizer.param_groups[0]["lr"]
                 lr_new = optimizer.param_groups[1]["lr"]
@@ -395,7 +381,7 @@ def train(cfg: StyleShieldConfig):
                     f"ETA {eta_h}h{eta_m:02d}m"
                 )
 
-            # ── Detector evaluation (main only, after warmup) ──
+            # Detector evaluation (main only, after warmup)
             if (
                 is_main()
                 and detector is not None
@@ -430,14 +416,14 @@ def train(cfg: StyleShieldConfig):
                     log.info(f"  -> New best detector reward: {det_reward:.4f}")
                 model.train()
 
-            # ── Save checkpoint ──
+            # Save checkpoint
             if is_main() and global_step % cfg.save_every_steps == 0:
                 _save_checkpoint(
                     raw_model, optimizer, scheduler, global_step,
                     cfg, vocab_size, cfg.save_dir, f"step_{global_step}.pt",
                 )
 
-    # ── Final save ──
+    # Final save
     if is_main():
         _save_checkpoint(
             raw_model, optimizer, scheduler, global_step,
@@ -461,10 +447,6 @@ def _save_checkpoint(model, optimizer, scheduler, step, cfg, vocab_size, save_di
     }, path)
     log.info(f"Saved checkpoint → {path}")
 
-
-# ═══════════════════════════════════════════════════════════════════
-#  Main
-# ═══════════════════════════════════════════════════════════════════
 
 def main():
     parser = argparse.ArgumentParser(description="Train StyleShield")

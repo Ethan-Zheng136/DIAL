@@ -1,15 +1,8 @@
-"""StyleShield: Conditional Flow Matching for AI-to-Human style transfer.
+"""DIAL: source-conditioned denoising in token embedding space.
 
-Builds on top of the pretrained LangFlow Chinese DiT backbone.
-Key additions:
-  - Cross-attention in each DiT block for Qwen semantic conditioning
-  - cond_proj to project Qwen hidden (3584d) → LangFlow dim (768d)
-  - flow_interpolate: linear interpolation between AI and Human embeddings
-  - Pretrained weights are loaded from LangFlow checkpoint
-
-The cross-attention layers are zero-initialized so the model starts
-equivalent to the pretrained LangFlow, then gradually learns to
-incorporate Qwen conditioning during fine-tuning.
+The DiT backbone uses Qwen source states through gated cross-attention
+adapters. Zero-initialized gates preserve the backbone output at initialization.
+The backbone utilities and noise schedule follow LangFlow.
 """
 
 from __future__ import annotations
@@ -23,9 +16,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  JIT helpers (from LangFlow)
-# ═══════════════════════════════════════════════════════════════════
 
 @torch.jit.script
 def bias_dropout_add_scale_fused_train(
@@ -68,9 +59,7 @@ def modulate_fused(
     return x * (1 + scale) + shift
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Rotary Embedding
-# ═══════════════════════════════════════════════════════════════════
 
 class Rotary(nn.Module):
     def __init__(self, dim: int, base: int = 10_000):
@@ -121,9 +110,7 @@ def split_and_apply_rotary_pos_emb(qkv, rotary_cos_sin):
     return q, k, v
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  LayerNorm / TimestepEmbedder
-# ═══════════════════════════════════════════════════════════════════
 
 class LayerNorm(nn.Module):
     def __init__(self, dim: int):
@@ -165,9 +152,7 @@ class TimestepEmbedder(nn.Module):
         return self.mlp(self.timestep_embedding(t, self.freq_dim))
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  DDiT Block with Cross-Attention
-# ═══════════════════════════════════════════════════════════════════
 
 class DDiTBlock(nn.Module):
     """Original DiT block: self-attn + FFN with adaLN-Zero."""
@@ -270,9 +255,7 @@ class CrossAttentionAdapter(nn.Module):
         return residual + gate * attn_out
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Final Layer / Embedding (from LangFlow)
-# ═══════════════════════════════════════════════════════════════════
 
 class DDiTFinalLayer(nn.Module):
     def __init__(self, hidden_size, out_channels, cond_dim):
@@ -318,9 +301,7 @@ class EmbeddingLayer(nn.Module):
         return torch.einsum("blv,ve->ble", x.float(), w.float()).to(x.dtype)
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Gumbel Proposal (from LangFlow)
-# ═══════════════════════════════════════════════════════════════════
 
 class GumbelProposal(nn.Module):
     def __init__(self, loc=4.723, scale=0.852, cutoff=1e-5, entropy=7.02):
@@ -354,18 +335,10 @@ class GumbelProposal(nn.Module):
         return self.entropy * torch.exp(-torch.exp(-z))
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  StyleShieldModel: Main Model
-# ═══════════════════════════════════════════════════════════════════
 
 class StyleShieldModel(nn.Module):
-    """Conditional Flow Matching for AI→Human style transfer.
-
-    Extends pretrained LangFlow with:
-      - Cross-attention adapters in each DiT block (Qwen condition)
-      - cond_proj: Linear(qwen_hidden, langflow_dim)
-      - flow_interpolate: x_t = (1-t)*x_ai + t*x_hu
-    """
+    """DiT with projected Qwen states and gated cross-attention adapters."""
 
     def __init__(self, vocab_size: int, cfg):
         super().__init__()
@@ -420,7 +393,7 @@ class StyleShieldModel(nn.Module):
         return x_t, v_target
 
     def project_qwen_cond(self, h_qwen: torch.Tensor) -> torch.Tensor:
-        """Project Qwen hidden states to LangFlow dimension."""
+        """Project Qwen hidden states to the DiT embedding dimension."""
         return self.cond_proj(h_qwen.float())
 
     def backbone_forward(
@@ -568,10 +541,10 @@ class StyleShieldModel(nn.Module):
 
     @classmethod
     def from_langflow_ckpt(cls, ckpt_path: str, cfg, device: torch.device = None):
-        """Load pretrained LangFlow weights into StyleShieldModel.
+        """Load checkpoint tensors with matching keys and shapes.
 
-        Cross-attention adapters and cond_proj are initialized fresh
-        (zero-init for adapters, random for cond_proj).
+        Matching adapter and projection weights are restored when present;
+        unmatched parameters retain their initialization.
         """
         if device is None:
             device = torch.device("cpu")

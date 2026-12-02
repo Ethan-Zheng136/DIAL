@@ -55,9 +55,7 @@ CKPT_PATH = "experiments/styleflow_v2/checkpoints/step_30000.pt"
 OUTPUT_DIR = "allocator_results"
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Data Structures
-# ═══════════════════════════════════════════════════════════════════
 
 @dataclass
 class Chunk:
@@ -82,9 +80,7 @@ class Chunk:
         return self.text
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Text Chunking (复用原版 allocator 逻辑)
-# ═══════════════════════════════════════════════════════════════════
 
 def chunk_by_sentence(text: str, target_size: int = 500) -> list[str]:
     sentence_endings = re.compile(r'([。！？；\n]+)')
@@ -136,9 +132,7 @@ def chunk_text(text: str, method: str = "sentence",
         raise ValueError(f"Unknown chunk method: {method}")
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Model Loading
-# ═══════════════════════════════════════════════════════════════════
 
 class StyleShieldPipeline:
     """Encapsulates StyleShield model + Qwen encoder + detector."""
@@ -284,9 +278,7 @@ class StyleShieldPipeline:
         return best_text, best_p_ai, best_gamma
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Allocation Strategy
-# ═══════════════════════════════════════════════════════════════════
 
 def weighted_chunk_rate(chunks: list[Chunk]) -> float:
     total_chars = sum(c.char_count for c in chunks)
@@ -493,9 +485,7 @@ def _build_result(chunks: list[Chunk], target_rate: float,
     }
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  CLI
-# ═══════════════════════════════════════════════════════════════════
 
 def parse_args():
     p = argparse.ArgumentParser(

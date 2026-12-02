@@ -1,4 +1,4 @@
-"""ACL-grade comprehensive evaluation for StyleShield.
+"""Evaluate DIAL and baselines across AIGC detectors.
 
 Supports:
   - Multiple AIGC detectors (zhv3, zhv2, anx-bert, gpt2-det)
@@ -6,7 +6,7 @@ Supports:
   - Semantic similarity (Qwen cosine)
   - PPL (GPT-2 Chinese, neutral evaluator)
   - Edit distance, char overlap
-  - Statistical significance (mean ± std)
+  - Summary statistics (mean ± std)
   - Baseline comparison mode (--baseline)
 
 Usage:
@@ -61,9 +61,7 @@ NUM_STEPS = 64
 SEED = 42
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Metrics helpers
-# ═══════════════════════════════════════════════════════════════════
 
 def edit_distance_ratio(s1: str, s2: str) -> float:
     if not s1 and not s2:
@@ -93,9 +91,7 @@ def char_overlap(s1: str, s2: str) -> float:
     return common / max(len(s1[:500]), len(s2[:500]))
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Detector wrapper
-# ═══════════════════════════════════════════════════════════════════
 
 class MultiDetector:
     def __init__(self, names: list[str], device: torch.device):
@@ -127,9 +123,7 @@ class MultiDetector:
         return results
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Baselines
-# ═══════════════════════════════════════════════════════════════════
 
 class LLMRewriteBaseline:
     def __init__(self, device: torch.device):
@@ -208,9 +202,7 @@ class SynonymBaseline:
         return "".join(result)
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  StyleShield transfer
-# ═══════════════════════════════════════════════════════════════════
 
 class StyleShieldTransfer:
     def __init__(self, ckpt_path: str, device: torch.device):
@@ -257,9 +249,7 @@ class StyleShieldTransfer:
         return self.bert_tok.decode(out_ids[0], skip_special_tokens=True).replace(" ", "")
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  PPL & Semantic Similarity
-# ═══════════════════════════════════════════════════════════════════
 
 class PPLScorer:
     def __init__(self, device: torch.device):
@@ -300,9 +290,7 @@ class SemanticScorer:
         return F.cosine_similarity(h1_mean, h2_mean).item()
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Main evaluation loop
-# ═══════════════════════════════════════════════════════════════════
 
 def load_test_set(path: str, n: int | None = None) -> list[dict]:
     samples = []
@@ -418,9 +406,7 @@ def run_eval(args):
     elapsed = time.time() - t0
     print(f"\nEvaluation completed in {elapsed / 60:.1f} minutes")
 
-    # ═══════════════════════════════════════════════════════════════
     #  Report
-    # ═══════════════════════════════════════════════════════════════
 
     print("\n" + "=" * 100)
     print(f"EVALUATION REPORT: {method_name}")

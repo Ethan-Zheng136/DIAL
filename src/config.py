@@ -1,6 +1,4 @@
-"""Configuration for StyleShield.
-
-Extends LangFlow config with Qwen conditioning and conditional flow matching params.
+"""Model, training, and path configuration for DIAL.
 """
 
 from dataclasses import dataclass
@@ -8,7 +6,7 @@ from dataclasses import dataclass
 
 @dataclass
 class StyleShieldConfig:
-    # ── LangFlow backbone (pretrained) ──
+    # DiT backbone
     tokenizer_name: str = "bert-base-chinese"
     hidden_size: int = 768
     cond_dim: int = 128
@@ -28,28 +26,28 @@ class StyleShieldConfig:
     gumbel_cutoff: float = 1e-5
     gumbel_entropy: float = 7.02
 
-    # ── Qwen conditioning ──
+    # Qwen conditioning
     qwen_model_path: str = "Qwen/Qwen2.5-7B-Instruct"
     qwen_hidden_size: int = 3584
     qwen_split_layer: int = 14
     qwen_tokenizer_name: str = ""  # defaults to qwen_model_path
 
-    # ── Conditional flow matching ──
+    # Legacy interpolation settings (unused by scripts/train.py)
     # t sampling distribution: "uniform" or "logit_normal"
     t_sampling: str = "logit_normal"
     t_logit_mean: float = 0.0
     t_logit_std: float = 1.0
 
-    # ── Loss weights ──
+    # Loss settings (fm_weight and ce_weight are unused by scripts/train.py)
     fm_weight: float = 1.0
     ce_weight: float = 0.5
     det_weight: float = 0.1
     det_warmup_steps: int = 5000
 
-    # ── Detector ──
+    # Detector
     detector_path: str = "models/AIGC_detector_zhv3"
 
-    # ── Training ──
+    # Training
     lr: float = 1e-4
     lr_cond: float = 5e-4  # higher LR for new cross-attn/cond_proj params
     weight_decay: float = 0.01
@@ -59,15 +57,15 @@ class StyleShieldConfig:
     grad_accum_steps: int = 1
     max_grad_norm: float = 1.0
 
-    # ── Data ──
+    # Data
     data_path: str = "data/train_pairs.jsonl"
     num_workers: int = 4
 
-    # ── Checkpointing ──
+    # Checkpointing
     save_dir: str = "./experiments/styleflow/checkpoints"
     save_every_steps: int = 5_000
     eval_every_steps: int = 2_500
     log_every_steps: int = 50
 
-    # ── Pretrained LangFlow checkpoint ──
+    # Chinese DiT pretraining checkpoint
     langflow_ckpt: str = ""

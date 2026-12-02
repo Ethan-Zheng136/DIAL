@@ -162,9 +162,7 @@ def main():
             outputs = qwen_full(input_ids=input_ids, labels=input_ids)
         return torch.exp(outputs.loss).item()
 
-    # ═══════════════════════════════════════════════════════════════
     #  Evaluation
-    # ═══════════════════════════════════════════════════════════════
 
     results_by_gamma = {g: [] for g in GAMMAS}
 
@@ -200,9 +198,7 @@ def main():
                 "input_len": len(ai_text),
             })
 
-    # ═══════════════════════════════════════════════════════════════
     #  Report
-    # ═══════════════════════════════════════════════════════════════
 
     print("\n" + "="*70)
     print("COMPREHENSIVE EVALUATION REPORT")

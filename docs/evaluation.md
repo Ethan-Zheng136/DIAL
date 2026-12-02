@@ -16,7 +16,7 @@ The current [`eval_acl.py`](../scripts/eval_acl.py) evaluates detector scores, e
 | ANX-BERT | `anx-bert` | `models/chinese-ai-detector-bert` | 1 |
 | GPT2-Det | `gpt2-det` | `models/AITextDetector` | 0 |
 
-These mappings describe code configuration, not independently verified detector provenance. Check the checkpoint's class labels before applying the indices to replacement models. `transfer.py` discovers the AI label from `id2label`, with a fallback of 1; that is a different code path.
+For replacement detectors, match the AI class index to the checkpoint's class labels. `transfer.py` discovers the AI label from `id2label`, with a fallback of 1; that is a different code path.
 
 ## LLM Rewrite baseline
 
@@ -66,14 +66,12 @@ In `build_dataset.py`, source text is limited to 1,200 characters for news and 8
 
 ## Result provenance
 
-The README table is transcribed from the current manuscript. The [`eval_results/`](../eval_results/) and [`allocator_results/`](../allocator_results/) directories retain historical runs under their original names. They have not been relabeled as a verified final-paper release.
+The README table is transcribed from the current manuscript. The [`eval_results/`](../eval_results/) and [`allocator_results/`](../allocator_results/) directories retain historical runs under their original names. A mapping from these runs to the final manuscript tables is not yet available.
 
-For example, `full_eval_v2_best_step30000.json` is not a sufficient identifier of the final table-producing run merely because its filename contains `best`. Match each reported table to:
+To reproduce a reported table, record:
 
 1. the code commit and checkpoint filename/hash;
 2. the actual checkpoint configuration and training budget;
 3. the validation/test split identities and sample counts;
 4. generation settings, seed, detector versions and class mappings;
 5. per-sample outputs and the exact aggregation script.
-
-No historical result values have been edited in this documentation update. Additional independent semantic metrics or new baseline comparisons should be identified as new evaluations, not presented as measurements that already exist.

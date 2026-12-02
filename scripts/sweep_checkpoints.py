@@ -197,9 +197,7 @@ def semantic_sim(pipeline: SharedPipeline, text1: str, text2: str) -> float:
     return F.cosine_similarity(h1_mean, h2_mean).item()
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Phase 1: Quick screening
-# ═══════════════════════════════════════════════════════════════════
 
 def phase1(pipeline: SharedPipeline, detector: SingleDetector,
            samples: list[dict], ckpt_paths: list[str],
@@ -257,9 +255,7 @@ def phase1(pipeline: SharedPipeline, detector: SingleDetector,
     return rankings
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Phase 2: Detailed evaluation of top-K
-# ═══════════════════════════════════════════════════════════════════
 
 def phase2(pipeline: SharedPipeline, multi_det: MultiDetector,
            ppl_scorer: PPLScorer, samples: list[dict],
@@ -390,7 +386,7 @@ def main():
     print("Loading zhv3 detector...")
     detector_zhv3 = SingleDetector("zhv3", device)
 
-    # ── Phase 1 ──
+    # Phase 1
     t0 = time.time()
     if not args.skip_phase1:
         rankings = phase1(
@@ -414,7 +410,7 @@ def main():
         }}, f, ensure_ascii=False, indent=2)
     print("Phase 1 results saved to eval_results/sweep_phase1.json")
 
-    # ── Phase 2 ──
+    # Phase 2
     top_ckpts = rankings[:args.top_k]
     print(f"\nTop-{args.top_k} for Phase 2: {[c['ckpt'] for c in top_ckpts]}")
 
@@ -433,7 +429,7 @@ def main():
     phase2_time = time.time() - t1
     print(f"\nPhase 2 completed in {phase2_time / 60:.1f} minutes")
 
-    # ── Final ranking ──
+    # Final ranking
     print("\n" + "=" * 100)
     print("  FINAL RANKING")
     print("=" * 100)

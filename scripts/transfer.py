@@ -35,9 +35,7 @@ from src.model import StyleShieldModel
 from src.qwen_encoder import QwenHiddenExtractor
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Detector
-# ═══════════════════════════════════════════════════════════════════
 
 class AIGCDetector:
     def __init__(self, model_path: str, device: torch.device):
@@ -67,9 +65,7 @@ class AIGCDetector:
         return probs[0, self.ai_idx].item()
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Transfer Pipeline
-# ═══════════════════════════════════════════════════════════════════
 
 def load_pipeline(ckpt_path: str, device: torch.device):
     """Load StyleShield model + Qwen encoder from checkpoint."""
@@ -139,9 +135,7 @@ def transfer_text(
     return output_text
 
 
-# ═══════════════════════════════════════════════════════════════════
 #  Main
-# ═══════════════════════════════════════════════════════════════════
 
 def main():
     parser = argparse.ArgumentParser(description="StyleShield Transfer")
