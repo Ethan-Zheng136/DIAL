@@ -7,7 +7,7 @@ DIAL is a source-conditioned flow-matching framework for continuously controllab
 
 A detector's percentage is not a measure of writing quality or the effort invested in a text. DIAL and **RateAudit**, its document-level scheduler, provide tools for investigating the sensitivity of these scores to style transfer.
 
-[Preprint (original StyleShield version)](https://arxiv.org/abs/2605.00924) · [Implementation](docs/implementation.md) · [Reproduction guide](docs/reproduction.md) · [Prompts and evaluation](docs/evaluation.md)
+[Implementation](docs/implementation.md) · [Reproduction guide](docs/reproduction.md) · [Prompts and evaluation](docs/evaluation.md)
 
 <p align="center">
   <img src="assets/fig1_architecture.png" width="60%" alt="DIAL architecture: DiT backbone, frozen Qwen conditioning, and SDEdit-style inference">
@@ -49,9 +49,9 @@ The [implementation note](docs/implementation.md) traces the checked-in training
 
 The repository contains source code, configurations, figures, and historical evaluation outputs. Inference requires a DIAL checkpoint, Qwen, and detector weights; training also requires the paired corpus. Availability and paths are listed in the [asset checklist](docs/reproduction.md#required-assets). DIAL checkpoints and the corpus are not included in this release.
 
+Download and extract the repository from the anonymous review page, then run the following commands from the extracted directory:
+
 ```bash
-git clone --branch main https://github.com/Ethan-Zheng136/DIAL.git
-cd DIAL
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt

@@ -1,24 +1,19 @@
-"""Upload StyleShield checkpoints and datasets to HuggingFace Hub.
+"""Upload checkpoints and datasets to a specified Hugging Face namespace.
 
 Usage:
     # Login first:
     python -c "from huggingface_hub import login; login()"
     
-    # Then upload:
-    python scripts/upload_to_hf.py --mode checkpoints
-    python scripts/upload_to_hf.py --mode dataset
-    python scripts/upload_to_hf.py --mode all
+    # Then upload to your user or organization namespace:
+    python scripts/upload_to_hf.py --namespace YOUR_NAMESPACE --mode checkpoints
+    python scripts/upload_to_hf.py --namespace YOUR_NAMESPACE --mode dataset
+    python scripts/upload_to_hf.py --namespace YOUR_NAMESPACE --mode all
 """
 
 import argparse
 import os
 from pathlib import Path
 from huggingface_hub import HfApi, create_repo
-
-HF_USERNAME = "Ethan-Zheng136"
-
-MODEL_REPO = f"{HF_USERNAME}/StyleShield"
-DATASET_REPO = f"{HF_USERNAME}/StyleShield-data"
 
 CHECKPOINTS = {
     "checkpoints/styleflow_v2_step30000.pt": 
@@ -45,12 +40,13 @@ DATASETS = {
 }
 
 
-def upload_checkpoints(api: HfApi):
+def upload_checkpoints(api: HfApi, namespace: str):
+    model_repo = f"{namespace}/StyleShield"
     print(f"\n{'='*60}")
-    print(f"  Uploading checkpoints to {MODEL_REPO}")
+    print(f"  Uploading checkpoints to {model_repo}")
     print(f"{'='*60}")
     
-    create_repo(MODEL_REPO, repo_type="model", private=True, exist_ok=True)
+    create_repo(model_repo, repo_type="model", private=True, exist_ok=True)
     
     # Upload README as model card
     model_card = """---
@@ -96,7 +92,7 @@ model.load_state_dict(ckpt["model_state"])
     api.upload_file(
         path_or_fileobj=model_card.encode(),
         path_in_repo="README.md",
-        repo_id=MODEL_REPO,
+        repo_id=model_repo,
         repo_type="model",
     )
     print("  Uploaded model card")
@@ -110,20 +106,21 @@ model.load_state_dict(ckpt["model_state"])
         api.upload_file(
             path_or_fileobj=local_path,
             path_in_repo=hf_path,
-            repo_id=MODEL_REPO,
+            repo_id=model_repo,
             repo_type="model",
         )
         print(f"    Done: {hf_path}")
     
-    print(f"\n  Model repo: https://huggingface.co/{MODEL_REPO}")
+    print(f"\n  Model repo: https://huggingface.co/{model_repo}")
 
 
-def upload_dataset(api: HfApi):
+def upload_dataset(api: HfApi, namespace: str):
+    dataset_repo = f"{namespace}/StyleShield-data"
     print(f"\n{'='*60}")
-    print(f"  Uploading datasets to {DATASET_REPO}")
+    print(f"  Uploading datasets to {dataset_repo}")
     print(f"{'='*60}")
     
-    create_repo(DATASET_REPO, repo_type="dataset", private=True, exist_ok=True)
+    create_repo(dataset_repo, repo_type="dataset", private=True, exist_ok=True)
     
     dataset_card = """---
 license: mit
@@ -177,7 +174,7 @@ then filtered by an AIGC detector (P(AI) > 0.7 threshold).
     api.upload_file(
         path_or_fileobj=dataset_card.encode(),
         path_in_repo="README.md",
-        repo_id=DATASET_REPO,
+        repo_id=dataset_repo,
         repo_type="dataset",
     )
     print("  Uploaded dataset card")
@@ -191,16 +188,17 @@ then filtered by an AIGC detector (P(AI) > 0.7 threshold).
         api.upload_file(
             path_or_fileobj=local_path,
             path_in_repo=hf_path,
-            repo_id=DATASET_REPO,
+            repo_id=dataset_repo,
             repo_type="dataset",
         )
         print(f"    Done: {hf_path}")
     
-    print(f"\n  Dataset repo: https://huggingface.co/datasets/{DATASET_REPO}")
+    print(f"\n  Dataset repo: https://huggingface.co/datasets/{dataset_repo}")
 
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--namespace", required=True, help="Destination Hugging Face user or organization")
     parser.add_argument("--mode", choices=["checkpoints", "dataset", "all"], default="all")
     args = parser.parse_args()
     
@@ -216,10 +214,10 @@ def main():
         return
     
     if args.mode in ("checkpoints", "all"):
-        upload_checkpoints(api)
+        upload_checkpoints(api, args.namespace)
     
     if args.mode in ("dataset", "all"):
-        upload_dataset(api)
+        upload_dataset(api, args.namespace)
     
     print("\n" + "="*60)
     print("  All uploads complete!")
